@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>FROST COLA · Scroll to Rotate</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <style>
+        /* ---------- RESET ---------- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: #000;
+            color: #fff;
+            font-family: 'Montserrat', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* ---------- NAVBAR ---------- */
+        nav {
+            position: fixed; top: 0; left: 0; width: 100%;
+            padding: 20px 50px;
+            display: flex; justify-content: space-between; align-items: center;
+            z-index: 100;
+            mix-blend-mode: difference;
+        }
+        .logo { font-weight: 900; font-size: 1.5rem; letter-spacing: -1px; }
+        
+        /* ---------- 3D SECTION (PINNED) ---------- */
+        #hero-3d {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #1a0000 0%, #000000 80%);
+        }
+        
+        #canvas-container {
+            width: 100%; height: 100%;
+            position: absolute; top: 0; left: 0;
+            z-index: 2;
+        }
+
+        /* CENTERED TEXT OVERLAY */
+        .hero-text {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 1; /* Behind the can */
+            pointer-events: none;
+            width: 100%;
+        }
+        
+        .hero-text h1 {
+            font-size: 15vw;
+            line-height: 0.8;
+            font-weight: 900;
+            color: rgba(255, 255, 255, 0.05);
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        /* SCROLL INDICATOR */
+        .scroll-hint {
+            position: absolute; bottom: 40px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.9rem; letter-spacing: 3px;
+            opacity: 0.8; z-index: 10;
+            text-transform: uppercase;
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 10px); } }
+
+        /* ---------- CONTENT SECTIONS (BELOW) ---------- */
+        .content {
+            background: #050505;
+            position: relative; z-index: 10;
+            padding: 100px 20px;
+            text-align: center;
+            border-top: 1px solid #222;
+            min-height: 100vh; /* Make sure there is space to scroll */
+        }
+        .content h2 { font-size: 3rem; margin-bottom: 20px; color: #ff0000; }
+        .content p { font-size: 1.2rem; color: #888; max-width: 600px; margin: 0 auto 50px; }
+        
+        .btn {
+            padding: 15px 40px; border: 1px solid #fff;
+            background: transparent; color: #fff;
+            font-weight: 900; letter-spacing: 2px;
+            cursor: pointer; transition: 0.3s;
+            text-transform: uppercase;
+        }
+        .btn:hover { background: #ff0000; border-color: #ff0000; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <div class="logo">FROST COLA</div>
+        <div style="font-weight: 900;">MENU</div>
+    </nav>
+
+    <section id="hero-3d">
+        <div class="hero-text">
+            <h1>FROST<br>COLA</h1>
+        </div>
+        
+        <div id="canvas-container"></div>
+        
+        <div class="scroll-hint">SCROLL TO ROTATE & POUR</div>
+    </section>
+
+    <section class="content">
+        <h2>REFRESHMENT EVOLVED</h2>
+        <p>Engineered with zero sugar and maximum taste. The longer can means 20% more refreshment in every sip.</p>
+        <button class="btn">PRE-ORDER BOX</button>
+    </section>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- 1. SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        // Fog makes the can fade into the bottom if needed
+        scene.fog = new THREE.FogExp2(0x000000, 0.02);
+
+        // Camera Setup (Centered)
+        const camera = new THREE.PerspectiveCamera(35, container.clientWidth / container.clientHeight, 0.1, 100);
+        camera.position.set(0, 0, 9); // Initial Camera Position
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        container.appendChild(renderer.domElement);
+
+        // --- 2. LIGHTING (Studio) ---
+        const ambient = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambient);
+
+        const spotLight = new THREE.SpotLight(0xffffff, 2.5);
+        spotLight.position.set(5, 10, 5);
+        spotLight.angle = 0.5;
+        spotLight.penumbra = 0.5;
+        spotLight.castShadow = true;
+        scene.add(spotLight);
+
+        const redRimLight = new THREE.SpotLight(0xff0000, 5);
+        redRimLight.position.set(-5, 2, -5);
+        redRimLight.lookAt(0,0,0);
+        scene.add(redRimLight);
+
+        const fillLight = new THREE.DirectionalLight(0xffcccc, 0.8);
+        fillLight.position.set(0, 0, 5);
+        scene.add(fillLight);
+
+        // --- 3. THE CAN MESH ---
+        const canGroup = new THREE.Group();
+        scene.add(canGroup);
+
+        // TEXTURE GENERATOR (Centered Text)
+        function createCanTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024; canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+
+            // Red Gradient
+            const grd = ctx.createLinearGradient(0, 0, 1024, 0);
+            grd.addColorStop(0, '#880000');
+            grd.addColorStop(0.5, '#ff0000'); // Center is bright
+            grd.addColorStop(1, '#880000');
+            ctx.fillStyle = grd;
+            ctx.fillRect(0, 0, 1024, 1024);
+
+            // "FROST"
+            ctx.fillStyle = 'white';
+            ctx.font = '900 180px Montserrat';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.save();
+            ctx.scale(0.8, 1); 
+            ctx.fillText("FROST", 1024/2/0.8, 350);
+            ctx.restore();
+
+            // "COLA"
+            ctx.font = 'italic 700 120px Montserrat';
+            ctx.fillText("COLA", 512, 500);
+            
+            // Details
+            ctx.fillStyle = 'rgba(255,255,255,0.2)';
+            ctx.fillRect(450, 600, 124, 5); // Underline
+
+            // Nutrition Facts (Back)
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 200, 100, 600);
+            ctx.fillRect(924, 200, 100, 600);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const labelTex = createCanTexture();
+        labelTex.anisotropy = 16;
+
+        const bodyMat = new THREE.MeshStandardMaterial({
+            map: labelTex, roughness: 0.3, metalness: 0.6,
+        });
+        const metalMat = new THREE.MeshStandardMaterial({
+            color: 0xeeeeee, roughness: 0.2, metalness: 0.95
+        });
+
+        // Geometry
+        // Body (cylinder)
+        const cylGeo = new THREE.CylinderGeometry(1, 1, 3.5, 64);
+        cylGeo.rotateY(-Math.PI/2); // Align texture
+        const canBody = new THREE.Mesh(cylGeo, bodyMat);
+        canBody.castShadow = true;
+        canGroup.add(canBody);
+
+        // Tops/Bottoms
+        const rimGeo = new THREE.TorusGeometry(1, 0.05, 16, 100);
+        const topRim = new THREE.Mesh(rimGeo, metalMat);
+        topRim.position.y = 1.75; topRim.rotation.x = Math.PI/2;
+        canGroup.add(topRim);
+        
+        const botRim = topRim.clone();
+        botRim.position.y = -1.75;
+        canGroup.add(botRim);
+
+        const lidGeo = new THREE.CircleGeometry(1, 32);
+        const lid = new THREE.Mesh(lidGeo, metalMat);
+        lid.rotation.x = -Math.PI/2; lid.position.y = 1.72;
+        canGroup.add(lid);
+
+        // Tab
+        const tabGroup = new THREE.Group();
+        tabGroup.position.set(0, 1.75, 0.3);
+        canGroup.add(tabGroup);
+        const tabGeo = new THREE.BoxGeometry(0.4, 0.02, 0.6);
+        const tab = new THREE.Mesh(tabGeo, metalMat);
+        tab.position.z = 0.3;
+        tabGroup.add(tab);
+
+        // --- 4. LIQUID PARTICLES ---
+        const particleCount = 800;
+        const posArray = new Float32Array(particleCount * 3);
+        const speedArray = new Float32Array(particleCount);
+        
+        // Init offscreen
+        for(let i=0; i<particleCount*3; i++) posArray[i] = 9999;
+
+        const particleGeo = new THREE.BufferGeometry();
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        
+        const particleMat = new THREE.PointsMaterial({
+            color: 0x440500, size: 0.09, transparent: true, opacity: 0.8
+        });
+        const liquid = new THREE.Points(particleGeo, particleMat);
+        scene.add(liquid);
+
+        // --- 5. ANIMATION (GSAP + SCROLL) ---
+        gsap.registerPlugin(ScrollTrigger);
+
+        // INITIAL STATE
+        canGroup.rotation.y = 0; // Front facing
+        canGroup.position.y = -0.5;
+
+        // SCROLL TIMELINE
+        const tl = gsap.timeline({
+            scrollTrigger: {
+                trigger: "#hero-3d",
+                start: "top top",
+                end: "+=3000", // 3000px scroll distance
+                scrub: 1,      // Smooth scrubbing
+                pin: true,     // Pin the can while scrolling
+                anticipatePin: 1
+            }
+        });
+
+        // --- PHASE 1: THE BIG SPIN (0% - 30%) ---
+        // Can spins 360 degrees while rising slightly
+        tl.to(canGroup.rotation, { y: Math.PI * 2, duration: 3, ease: "none" }, 0)
+          .to(canGroup.position, { y: 0.5, duration: 3 }, 0);
+
+        // --- PHASE 2: TILT BACK (30% - 50%) ---
+        // Tilt the can backwards to prepare for pouring
+        tl.to(canGroup.rotation, { x: -0.4, duration: 2 }, 3)
+          .to(camera.position, { z: 6, duration: 2 }, 3); // Zoom in
+
+        // --- PHASE 3: OPEN & SIDE TILT (50% - 70%) ---
+        // Open the tab and tilt sideways
+        tl.to(tabGroup.rotation, { x: -0.8, duration: 1 }, 5)
+          .to(canGroup.rotation, { z: -0.8, x: 0.2, duration: 2 }, 5)
+          .to(canGroup.position, { x: -0.5, duration: 2 }, 5);
+
+        // --- PHASE 4: POURING (70% - 90%) ---
+        // We use a dummy tween to just hold time for the pouring to happen
+        let isPouring = false;
+        tl.to({}, { 
+            duration: 2, 
+            onUpdate: function() { 
+                const p = this.progress();
+                // Liquid flows during this specific window
+                isPouring = (this.time() > 0.1 && this.time() < 1.9);
+            }
+        }, 7);
+
+        // --- PHASE 5: RESET (90% - 100%) ---
+        // Can rights itself
+        tl.to(canGroup.rotation, { z: 0, x: 0, duration: 1 }, 9)
+          .to(canGroup.position, { x: 0, y: 0, duration: 1 }, 9);
+
+
+        // --- 6. RENDER LOOP ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+
+            // Passive Float (when not scrolling vigorously)
+            if(!isPouring) {
+                canGroup.position.y += Math.sin(clock.getElapsedTime()) * 0.001;
+            }
+
+            // --- PARTICLE PHYSICS SYSTEM ---
+            const positions = liquid.geometry.attributes.position.array;
+            
+            // Calculate spout position in World Space
+            // We attach the "spout" to the can's coordinate system
+            const spoutPos = new THREE.Vector3(0, 1.7, 0.5); 
+            spoutPos.applyMatrix4(canGroup.matrixWorld);
+
+            let idx = 0;
+            for(let i=0; i<particleCount; i++) {
+                if(isPouring) {
+                    // Respawn particles at the spout if they fall too low or are hidden
+                    if(positions[idx+1] < -4 || positions[idx] > 5000) {
+                        positions[idx] = spoutPos.x + (Math.random()-0.5)*0.1;
+                        positions[idx+1] = spoutPos.y;
+                        positions[idx+2] = spoutPos.z + (Math.random()-0.5)*0.1;
+                        speedArray[i] = 0; // Reset speed
+                    }
+                    
+                    // Gravity Physics
+                    speedArray[i] += 0.2; // Gravity strength
+                    positions[idx+1] -= speedArray[i] * dt; // Move down
+                    
+                    // Slight Spray/Spread
+                    positions[idx] += (Math.random()-0.5)*0.01;
+                    positions[idx+2] += (Math.random()-0.5)*0.01;
+                    
+                } else {
+                    // Hide particles instantly if not pouring
+                    positions[idx] = 9999;
+                }
+                idx += 3;
+            }
+            liquid.geometry.attributes.position.needsUpdate = true;
+
+            renderer.render(scene, camera);
+        }
+
+        // Resize Handling
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
